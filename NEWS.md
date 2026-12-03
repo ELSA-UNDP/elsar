@@ -2,6 +2,20 @@
 
 ## New features
 
+* **`get_file_type()` says how to read a file, and knows more files.** Its
+  value is unchanged (the extension, e.g. `"tif"`), with an attribute
+  `"kind"`, `"raster"` or `"vector"`, which `elsar_load_data()` now uses
+  instead of its own list of raster extensions. The extension is read without
+  a query string, so a download address such as
+  `/vsicurl/https://.../x.tif?download=1` works. `.vrt` (raster), `.fgb` and
+  `.parquet` (vector) are known; a file with no extension, a `.json`, or an
+  extension elsar does not know is opened with GDAL to find out whether it is
+  a raster or a vector, instead of stopping with "Unsupported file extension".
+  GeoParquet needs a GDAL with its Parquet driver; without one, elsar stops
+  with an error that says so and how to convert the file. Code that compares
+  the value (`==`, `%in%`, `switch()`) is unaffected; `identical()` with a
+  bare string is not, because of the attribute.
+
 * **`elsar_plot_representation()`** charts an ELSA run's own feature
   representation: one stacked bar per feature, split by action, grouped by
   theme and sorted weakest first, with an optional dashed line at the share of
