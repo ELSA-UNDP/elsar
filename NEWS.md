@@ -1,4 +1,4 @@
-# elsar (development version)
+# elsar 0.8.0
 
 ## New features
 
