@@ -165,8 +165,8 @@ elsar_load_data <- function(file_name = NULL,
   file_type <- get_file_type(input_path)
   log_message("Detected file type: {file_type}")
 
-  # Raster formats
-  if (file_type %in% c("tif", "tiff", "grd", "gri", "nc", "hdf")) {
+  # Raster formats (get_file_type() says which kind a file is)
+  if (identical(attr(file_type, "kind"), "raster")) {
     log_message("Loading raster data from '{input_path}'...")
     result <- if (!is.null(file_lyr)) {
       terra::rast(input_path, lyrs = file_lyr)

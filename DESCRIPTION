@@ -1,6 +1,6 @@
 Package: elsar
 Title: Functions and Tools for Creating ELSA Data Stacks
-Version: 0.7.0
+Version: 0.8.0
 Authors@R: 
     c(
     person(
@@ -32,8 +32,10 @@ Suggests:
     future.apply,
     googledrive,
     highs,
+    htmlwidgets,
     kableExtra,
     knitr,
+    plotly,
     prioritizr,
     progressr,
     rappdirs,
