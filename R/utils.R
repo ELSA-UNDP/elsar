@@ -460,35 +460,97 @@ log_msg <- function(msg, variable = NULL) {
 #' such as `"shp"`, `"gpkg"`, `"tif"`, etc. It checks extensions for files and scans directory contents
 #' for recognizable formats (e.g., `.shp`, `.gdb`).
 #'
+#' The extension is read without a query string or fragment, so a download address such as
+#' `/vsicurl/https://zenodo.org/records/1/files/x.tif?download=1` is a `"tif"`. A file whose extension does not
+#' say what it is (no extension, `.json`, or one not in the lists below) is opened with GDAL, first as a raster and
+#' then as a vector, to find out; over the network that costs a request or two.
+#'
+#' Known raster extensions: tif, tiff, vrt, grd, gri, nc, hdf. Known vector extensions: shp, gpkg, geojson, gdb,
+#' fgb, parquet. GeoParquet needs a GDAL built with its Parquet driver (many are not); without it, a `.parquet` file
+#' stops with an error that says so.
+#'
 #' @param path Character. A file path or directory path to inspect.
 #'
-#' @return A character string indicating the file type (e.g., `"shp"`, `"gpkg"`, `"tif"`).
+#' @return A character string indicating the file type (e.g., `"shp"`, `"gpkg"`, `"tif"`): the extension, or
+#'   `"raster"` / `"vector"` for a file without one. Its attribute `"kind"` is `"raster"` or `"vector"`, which says
+#'   how to read it (`attr(x, "kind")`).
 #' @export
 #'
 #' @examples
-#' get_file_type("data/boundaries.shp")     # returns "shp"
-#' get_file_type("data/vector_layers.gpkg") # returns "gpkg"
+#' get_file_type("data/boundaries.shp")     # returns "shp" (kind "vector")
+#' get_file_type("data/vector_layers.gpkg") # returns "gpkg" (kind "vector")
+#' attr(get_file_type("data/landcover.tif"), "kind")  # "raster"
 #' \dontrun{
 #' get_file_type("data/rasters")            # scans folder for known formats
+#' get_file_type("data/areas.json")         # asks GDAL: GeoJSON is "json" (kind "vector")
 #' }
 get_file_type <- function(path) {
+  typed <- function(type, kind) structure(type, kind = kind)
   if (dir.exists(path)) {
     # Check if path itself is a .gdb folder
-    if (grepl("\\.gdb$", path)) return("gdb")
+    if (grepl("\\.gdb$", path)) return(typed("gdb", "vector"))
 
     # If path is a folder, scan inside it
     files <- list.files(path, full.names = TRUE)
-    if (any(grepl("\\.shp$", files))) return("shp")
+    if (any(grepl("\\.shp$", files))) return(typed("shp", "vector"))
 
     stop("Cannot determine file type from folder contents.")
   }
 
-  # Otherwise, infer from file extension
-  ext <- tolower(tools::file_ext(path))
-  known_types <- c("shp", "gpkg", "geojson", "gdb", "tif", "tiff", "grd", "gri", "nc", "hdf")
-  if (ext %in% known_types) return(ext)
+  # Otherwise, infer from file extension (without a query string or fragment)
+  ext <- tolower(tools::file_ext(sub("[?#].*$", "", path)))
+  if (ext %in% .raster_file_types) return(typed(ext, "raster"))
+  if (ext %in% .vector_file_types) {
+    if (ext == "parquet" && !gdal_has_driver("Parquet")) {
+      stop(glue::glue(
+        "'{path}' is GeoParquet, but this computer's GDAL ({sf::sf_extSoftVersion()[['GDAL']]}) has no Parquet ",
+        "driver. Convert the file to GeoPackage or FlatGeobuf (e.g. ogr2ogr -f GPKG out.gpkg in.parquet, on a ",
+        "machine whose GDAL reads Parquet), or use a GDAL built with Apache Arrow (conda-forge: ",
+        "libgdal-arrow-parquet), with sf and terra installed against it."), call. = FALSE)
+    }
+    return(typed(ext, "vector"))
+  }
 
-  stop(glue::glue("Unsupported file extension: {ext}"))
+  # No extension, .json, or one we do not know: ask GDAL
+  kind <- gdal_file_kind(path)
+  if (is.na(kind)) {
+    stop(glue::glue(
+      "Cannot read '{path}': ",
+      if (nzchar(ext)) "the extension '.{ext}' is not one elsar knows, and " else "it has no file extension, and ",
+      "GDAL opens it neither as a raster nor as a vector."), call. = FALSE)
+  }
+  typed(if (nzchar(ext)) ext else kind, kind)
+}
+
+# Extensions get_file_type() knows without asking GDAL
+.raster_file_types <- c("tif", "tiff", "vrt", "grd", "gri", "nc", "hdf")
+.vector_file_types <- c("shp", "gpkg", "geojson", "gdb", "fgb", "parquet")
+
+#' Does this computer's GDAL have a driver?
+#' @param name The driver's short name, as `sf::st_drivers()` lists it (e.g. "Parquet")
+#' @return TRUE or FALSE
+#' @noRd
+gdal_has_driver <- function(name) {
+  name %in% sf::st_drivers()$name
+}
+
+#' Ask GDAL whether a file is a raster or a vector
+#' @param path The file (a local path, or a GDAL virtual path such as /vsicurl/...)
+#' @return "raster", "vector", or NA when GDAL opens it as neither
+#' @noRd
+gdal_file_kind <- function(path) {
+  is_raster <- tryCatch({
+    r <- suppressWarnings(terra::rast(path))
+    terra::nlyr(r) > 0
+  }, error = function(e) FALSE)
+  if (is_raster) return("raster")
+  # (sf prints "Cannot open data source" on stdout when GDAL cannot: not a message, so captured)
+  is_vector <- tryCatch({
+    utils::capture.output(lyr <- suppressWarnings(sf::st_layers(path)))
+    length(lyr$name) > 0
+  }, error = function(e) FALSE)
+  if (is_vector) return("vector")
+  NA_character_
 }
 
 #' Load and optionally filter a single vector layer

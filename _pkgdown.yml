@@ -107,6 +107,8 @@ reference:
   - sub_action
   - elsar_assign_sub_actions
   - elsar_sub_action_diagnostics
+  - elsar_plot_representation
+  - elsar_existing_protection
   - elsar_plot_region
   - elsar_save_plots
   - elsar_export_results

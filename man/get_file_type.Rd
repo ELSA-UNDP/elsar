@@ -10,17 +10,31 @@ get_file_type(path)
 \item{path}{Character. A file path or directory path to inspect.}
 }
 \value{
-A character string indicating the file type (e.g., \code{"shp"}, \code{"gpkg"}, \code{"tif"}).
+A character string indicating the file type (e.g., \code{"shp"}, \code{"gpkg"}, \code{"tif"}): the extension, or
+\code{"raster"} / \code{"vector"} for a file without one. Its attribute \code{"kind"} is \code{"raster"} or \code{"vector"}, which says
+how to read it (\code{attr(x, "kind")}).
 }
 \description{
 This utility function takes a path (to a file or folder) and returns the detected geospatial file type,
 such as \code{"shp"}, \code{"gpkg"}, \code{"tif"}, etc. It checks extensions for files and scans directory contents
 for recognizable formats (e.g., \code{.shp}, \code{.gdb}).
 }
+\details{
+The extension is read without a query string or fragment, so a download address such as
+\verb{/vsicurl/https://zenodo.org/records/1/files/x.tif?download=1} is a \code{"tif"}. A file whose extension does not
+say what it is (no extension, \code{.json}, or one not in the lists below) is opened with GDAL, first as a raster and
+then as a vector, to find out; over the network that costs a request or two.
+
+Known raster extensions: tif, tiff, vrt, grd, gri, nc, hdf. Known vector extensions: shp, gpkg, geojson, gdb,
+fgb, parquet. GeoParquet needs a GDAL built with its Parquet driver (many are not); without it, a \code{.parquet} file
+stops with an error that says so.
+}
 \examples{
-get_file_type("data/boundaries.shp")     # returns "shp"
-get_file_type("data/vector_layers.gpkg") # returns "gpkg"
+get_file_type("data/boundaries.shp")     # returns "shp" (kind "vector")
+get_file_type("data/vector_layers.gpkg") # returns "gpkg" (kind "vector")
+attr(get_file_type("data/landcover.tif"), "kind")  # "raster"
 \dontrun{
 get_file_type("data/rasters")            # scans folder for known formats
+get_file_type("data/areas.json")         # asks GDAL: GeoJSON is "json" (kind "vector")
 }
 }
