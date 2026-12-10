@@ -85,6 +85,10 @@
   `make_coastal_zone(type = "distance")` returns the distance to the coast
   instead.
 
+# elsar 0.8.1
+
+* The package has a hex sticker, shown at the top of the README (`man/figures/logo.png`).
+
 # elsar 0.8.0
 
 ## New features
