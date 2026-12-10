@@ -1,4 +1,6 @@
-# elsar (development version)
+# elsar 0.8.1
+
+* The package has a hex sticker, shown at the top of the README (`man/figures/logo.png`).
 
 # elsar 0.8.0
 
